@@ -17,6 +17,7 @@ from app.models.image import Image  # noqa: E402
 from app.models.listing import Listing  # noqa: E402
 from app.models.location import Location  # noqa: E402
 from app.models.seller import Seller  # noqa: E402
+from app.models.price_history import PriceHistory  # noqa: E402
 from app.models.vehicle import Vehicle  # noqa: E402
 
 
@@ -32,6 +33,39 @@ class DataPipeline:
     VALID_DRIVETRAINS: set[str] = {"FWD", "AWD", "4WD", "RWD"}
     VALID_TITLE_TYPES: set[str] = {"clean", "salvage", "rebuilt", "other"}
     VALID_SELLER_TYPES: set[str] = {"dealer", "private"}
+
+    TRANSMISSION_MAP: dict[str, str] = {
+        "auto": "Automatic",
+        "automatic": "Automatic",
+        "manual": "Manual",
+        "stick": "Manual",
+        "cvt": "CVT",
+        "continuously variable": "CVT",
+        "dual-clutch": "Dual-Clutch",
+        "dct": "Dual-Clutch",
+        "automated manual": "Automated Manual",
+    }
+
+    COLOR_MAP: dict[str, str] = {
+        "blk": "Black",
+        "wht": "White",
+        "slvr": "Silver",
+        "gry": "Gray",
+        "grey": "Gray",
+        "blu": "Blue",
+        "red": "Red",
+        "grn": "Green",
+        "brn": "Brown",
+        "gld": "Gold",
+        "beige": "Beige",
+        "tan": "Tan",
+        "org": "Orange",
+        "orange": "Orange",
+        "ylw": "Yellow",
+        "yellow": "Yellow",
+        "purple": "Purple",
+        "maroon": "Maroon",
+    }
 
     def __init__(self, database_url: str | None = None) -> None:
         url: str = database_url or DATABASE_URL
@@ -84,6 +118,27 @@ class DataPipeline:
             return mileage
         except (ValueError, TypeError):
             return None
+
+    def _normalize_transmission(self, value: Any) -> str | None:
+        """Normalize transmission value to standard form."""
+        if value is None:
+            return None
+        text = str(value).strip().lower()
+        if not text:
+            return None
+        return self.TRANSMISSION_MAP.get(text, str(value).strip().title())
+
+    def _normalize_color(self, value: Any) -> str | None:
+        """Normalize color value to standard form."""
+        if value is None:
+            return None
+        text = str(value).strip()
+        if not text:
+            return None
+        normalized = self.COLOR_MAP.get(text.lower())
+        if normalized:
+            return normalized
+        return text.title()
 
     def _clean_year(self, value: Any) -> int | None:
         """Validate year."""
@@ -139,12 +194,12 @@ class DataPipeline:
             "body_type": self._clean_string(item.get("body_type"), 50),
             "engine": self._clean_string(item.get("engine"), 100),
             "cylinders": item.get("cylinders"),
-            "transmission": self._clean_string(item.get("transmission"), 30),
+            "transmission": self._normalize_transmission(item.get("transmission")),
             "drivetrain": drivetrain,
             "mileage": self._clean_mileage(item.get("mileage")),
             "condition": self._clean_string(item.get("condition"), 30),
-            "ext_color": self._clean_string(item.get("ext_color"), 50),
-            "int_color": self._clean_string(item.get("int_color"), 50),
+            "ext_color": self._normalize_color(item.get("ext_color")),
+            "int_color": self._normalize_color(item.get("int_color")),
             "doors": item.get("doors"),
             "vin": self._clean_string(item.get("vin"), 17),
             "title_type": title_type,
