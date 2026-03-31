@@ -6,6 +6,7 @@ import {
   Map,
   Bot,
   Search,
+  GitCompare,
 } from "lucide-react";
 import { Dashboard } from "./pages/Dashboard";
 import { Analytics } from "./pages/Analytics";
@@ -13,6 +14,8 @@ import { Vehicles } from "./pages/Vehicles";
 import MapView from "./pages/MapView";
 import ScraperPanel from "./pages/ScraperPanel";
 import SearchPage from "./pages/Search";
+import VehicleDetail from "./pages/VehicleDetail";
+import Compare from "./pages/Compare";
 
 const navItems = [
   { to: "/", icon: LayoutDashboard, label: "Dashboard" },
@@ -21,6 +24,7 @@ const navItems = [
   { to: "/map", icon: Map, label: "Map" },
   { to: "/scraper", icon: Bot, label: "Scraper" },
   { to: "/search", icon: Search, label: "Search" },
+  { to: "/compare", icon: GitCompare, label: "Compare" },
 ];
 
 export default function App() {
@@ -73,6 +77,8 @@ export default function App() {
             <Route path="/map" element={<MapView />} />
             <Route path="/scraper" element={<ScraperPanel />} />
             <Route path="/search" element={<SearchPage />} />
+            <Route path="/vehicles/:id" element={<VehicleDetail />} />
+            <Route path="/compare" element={<Compare />} />
           </Routes>
         </div>
       </main>

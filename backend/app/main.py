@@ -8,6 +8,7 @@ from loguru import logger
 from app.api.routes import analytics, scraper, vehicles
 from app.core.config import settings
 from app.core.database import engine
+from app.core.metrics import setup_metrics
 from app.core.redis import close_redis, redis_client
 
 
@@ -52,6 +53,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Prometheus metrics
+setup_metrics(app)
 
 # Include routers
 app.include_router(vehicles.router, prefix=settings.API_PREFIX)

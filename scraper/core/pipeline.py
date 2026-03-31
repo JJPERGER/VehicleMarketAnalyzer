@@ -317,7 +317,7 @@ class DataPipeline:
 
         return vehicle
 
-    async def process_item(self, raw_item: dict[str, Any]) -> bool:
+    async def process_item(self, raw_item: dict[str, Any]) -> str | None:
         """
         Process a single scraped vehicle item: clean, validate, and upsert.
 
@@ -325,14 +325,16 @@ class DataPipeline:
             raw_item: Raw scraped vehicle data dictionary.
 
         Returns:
-            True if successfully processed, False otherwise.
+            "new" if a new listing was created, "updated" if an existing listing
+            was updated, or None if processing failed.
         """
         item: dict[str, Any] | None = self._validate_item(raw_item)
         if item is None:
             self._error_count += 1
-            return False
+            return None
 
         try:
+            status: str = "new"
             async with self._session_factory() as session:
                 async with session.begin():
                     # Location
@@ -362,7 +364,20 @@ class DataPipeline:
                     now: datetime = datetime.utcnow()
 
                     if listing:
-                        listing.price = item["price"]
+                        status = "updated"
+                        # Track price changes
+                        old_price = listing.price
+                        new_price = item["price"]
+                        if old_price != new_price and new_price is not None:
+                            price_record = PriceHistory(
+                                listing_id=listing.id,
+                                old_price=old_price,
+                                new_price=new_price,
+                                changed_at=now,
+                            )
+                            session.add(price_record)
+
+                        listing.price = new_price
                         listing.last_seen_at = now
                         listing.is_active = True
                         listing.vehicle_id = vehicle.id
@@ -385,6 +400,16 @@ class DataPipeline:
                         session.add(listing)
                         await session.flush()
 
+                        # Record initial price in history
+                        if item["price"] is not None:
+                            price_record = PriceHistory(
+                                listing_id=listing.id,
+                                old_price=None,
+                                new_price=item["price"],
+                                changed_at=now,
+                            )
+                            session.add(price_record)
+
                     # Images
                     images: list[str] = item.get("images", [])
                     if images and listing.id:
@@ -397,13 +422,13 @@ class DataPipeline:
                             session.add(image)
 
             self._processed_count += 1
-            logger.debug(f"Processed: {item['make']} {item['model']} ({item['external_id']})")
-            return True
+            logger.debug(f"Processed ({status}): {item['make']} {item['model']} ({item['external_id']})")
+            return status
 
         except Exception as e:
             self._error_count += 1
             logger.error(f"Failed to process item {item.get('external_id')}: {e}")
-            return False
+            return None
 
     async def close(self) -> None:
         """Dispose of the database engine."""
